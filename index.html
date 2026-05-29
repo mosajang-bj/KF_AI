@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI로 먼저 검증하기</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --rose:    #F2C4C4;
+    --peach:   #F5DCC8;
+    --sand:    #EDE3D5;
+    --mint:    #C8DDD5;
+    --sky:     #C8D8E8;
+    --lavender:#D8D0E8;
+    --ink:     #2C2828;
+    --ink2:    #4A4444;
+    --ink3:    #7A7272;
+    --white:   #FDFAF7;
+    --bg:      #F8F4EF;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 18px 48px;
+    background: rgba(248,244,239,0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(44,40,40,0.06);
+  }
+  .nav-logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 15px; letter-spacing: 0.04em; color: var(--ink2);
+  }
+  .nav-dots {
+    display: flex; gap: 10px;
+  }
+  .nav-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--sand);
+    border: 1.5px solid var(--ink3);
+    cursor: pointer; transition: all 0.25s;
+  }
+  .nav-dot.active, .nav-dot:hover { background: var(--ink); border-color: var(--ink); }
+
+  /* ── SLIDES ── */
+  .slide {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 100px 48px 60px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slide-inner {
+    max-width: 860px; width: 100%;
+    opacity: 0; transform: translateY(28px);
+    transition: opacity 0.65s ease, transform 0.65s ease;
+  }
+  .slide-inner.visible {
+    opacity: 1; transform: translateY(0);
+  }
+
+  /* ── SLIDE 1 ── COVER */
+  .slide-cover { background: var(--white); }
+  .slide-cover::before {
+    content: '';
+    position: absolute; top: -120px; right: -120px;
+    width: 480px; height: 480px; border-radius: 50%;
+    background: radial-gradient(circle, var(--rose) 0%, transparent 70%);
+    opacity: 0.5; pointer-events: none;
+  }
+  .slide-cover::after {
+    content: '';
+    position: absolute; bottom: -80px; left: -80px;
+    width: 360px; height: 360px; border-radius: 50%;
+    background: radial-gradient(circle, var(--mint) 0%, transparent 70%);
+    opacity: 0.4; pointer-events: none;
+  }
+  .cover-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ink3);
+    background: var(--sand);
+    display: inline-block;
+    padding: 6px 14px; border-radius: 20px;
+    margin-bottom: 32px;
+  }
+  .cover-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(38px, 6vw, 62px);
+    line-height: 1.12; letter-spacing: -0.02em;
+    color: var(--ink);
+    margin-bottom: 20px;
+  }
+  .cover-title em {
+    font-style: italic; color: var(--ink2);
+  }
+  .cover-sub {
+    font-size: 16px; color: var(--ink3); font-weight: 300;
+    line-height: 1.7; max-width: 520px;
+    margin-bottom: 48px;
+  }
+  .cover-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--bg);
+    border: 1px solid rgba(44,40,40,0.1);
+    padding: 10px 20px; border-radius: 24px;
+    font-size: 13px; color: var(--ink2);
+  }
+  .cover-badge span { width: 6px; height: 6px; border-radius: 50%; background: #8BBF9F; display: inline-block; }
+
+  /* ── SLIDE 2 ── PROBLEM */
+  .slide-problem { background: var(--bg); }
+  .section-no {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; color: var(--ink3); letter-spacing: 0.15em;
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(28px, 4vw, 40px);
+    color: var(--ink); line-height: 1.2;
+    margin-bottom: 40px;
+  }
+  .flow-old {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-bottom: 32px;
+  }
+  .flow-step {
+    background: var(--white);
+    border: 1px solid rgba(44,40,40,0.08);
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 13px; color: var(--ink2);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .flow-step .num {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; color: var(--ink3);
+    background: var(--sand); border-radius: 4px;
+    padding: 2px 6px;
+  }
+  .flow-arrow { align-self: center; color: var(--ink3); font-size: 12px; }
+  .pain-cards {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    margin-bottom: 36px;
+  }
+  .pain-card {
+    background: var(--white);
+    border-radius: 12px; padding: 20px;
+    border-left: 3px solid var(--rose);
+  }
+  .pain-card p { font-size: 13px; color: var(--ink2); line-height: 1.6; font-weight: 400; }
+  .quote-box {
+    background: var(--ink);
+    border-radius: 14px; padding: 28px 32px;
+    color: var(--white);
+  }
+  .quote-box .q-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: rgba(255,255,255,0.4); margin-bottom: 12px;
+  }
+  .quote-box p {
+    font-size: 17px; line-height: 1.65; font-weight: 300;
+    color: rgba(255,255,255,0.9);
+  }
+  .quote-box strong { color: var(--rose); font-weight: 500; }
+
+  /* ── SLIDE 3 ── CASE */
+  .slide-case { background: var(--white); }
+  .case-context {
+    background: var(--bg); border-radius: 14px; padding: 24px 28px;
+    margin-bottom: 32px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+  }
+  .case-context-item p { font-size: 13px; color: var(--ink3); margin-bottom: 6px; }
+  .case-context-item h4 { font-size: 15px; color: var(--ink); font-weight: 500; }
+  .divider { width: 1px; background: rgba(44,40,40,0.08); }
+  .features-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+    margin-bottom: 32px;
+  }
+  .feature-card {
+    border-radius: 14px; padding: 22px 20px;
+    position: relative; overflow: hidden;
+  }
+  .feature-card:nth-child(1) { background: linear-gradient(135deg, #F2E4E4, #EDD8D8); }
+  .feature-card:nth-child(2) { background: linear-gradient(135deg, #E4EDE8, #D5E4DC); }
+  .feature-card:nth-child(3) { background: linear-gradient(135deg, #E4E8F0, #D5DCE8); }
+  .feature-emoji { font-size: 24px; margin-bottom: 12px; display: block; }
+  .feature-name { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .feature-desc { font-size: 12px; color: var(--ink2); line-height: 1.6; font-weight: 300; }
+  .process-note {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--lavender); border-radius: 10px; padding: 14px 18px;
+  }
+  .process-note p { font-size: 13px; color: var(--ink2); }
+
+  /* ── SLIDE 4 ── TOOLS */
+  .slide-tools { background: var(--bg); }
+  .tools-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+    margin-bottom: 28px;
+  }
+  .tool-group {
+    background: var(--white); border-radius: 14px; padding: 22px 24px;
+  }
+  .tool-group-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--ink3); margin-bottom: 14px;
+  }
+  .tool-list { display: flex; flex-direction: column; gap: 8px; }
+  .tool-item {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; color: var(--ink2);
+  }
+  .tool-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .dot-build { background: var(--rose); }
+  .dot-design { background: var(--peach); }
+  .dot-ops { background: var(--mint); }
+  .tool-sub { font-size: 11px; color: var(--ink3); }
+  .account-box {
+    background: var(--ink); border-radius: 14px; padding: 24px 28px;
+    display: flex; align-items: center; gap: 20px;
+  }
+  .account-icon {
+    width: 44px; height: 44px; border-radius: 10px;
+    background: rgba(255,255,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .account-box p { font-size: 13px; color: rgba(255,255,255,0.7); line-height: 1.65; }
+  .account-box strong { color: var(--peach); }
+
+  /* ── SLIDE 5 ── TEST STRUCTURE */
+  .slide-test { background: var(--white); }
+  .compare-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+    margin-bottom: 28px;
+  }
+  .compare-card {
+    border-radius: 14px; padding: 24px;
+  }
+  .compare-card.before { background: var(--bg); border: 1.5px dashed rgba(44,40,40,0.12); }
+  .compare-card.after  { background: var(--mint); }
+  .compare-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ink3); margin-bottom: 16px;
+  }
+  .compare-flow {
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .compare-flow-item {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 13px; color: var(--ink2);
+    background: rgba(255,255,255,0.6);
+    border-radius: 8px; padding: 8px 12px;
+    text-align: center;
+  }
+  .compare-flow-item.highlight {
+    background: rgba(44,40,40,0.08);
+    font-weight: 500; color: var(--ink);
+  }
+  .arrow-down { text-align: center; font-size: 11px; color: var(--ink3); padding: 2px 0; }
+  .gates {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    margin-bottom: 24px;
+  }
+  .gate {
+    border-radius: 12px; padding: 18px 16px;
+    background: var(--bg);
+    border-top: 3px solid;
+  }
+  .gate:nth-child(1) { border-color: var(--rose); }
+  .gate:nth-child(2) { border-color: var(--sky); }
+  .gate:nth-child(3) { border-color: var(--mint); }
+  .gate-no {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; color: var(--ink3); letter-spacing: 0.15em;
+    margin-bottom: 8px;
+  }
+  .gate-title { font-size: 14px; font-weight: 500; color: var(--ink); margin-bottom: 6px; }
+  .gate-desc { font-size: 12px; color: var(--ink3); line-height: 1.6; }
+
+  /* ── SLIDE 6 ── CLOSING */
+  .slide-close {
+    background: var(--ink);
+    position: relative; overflow: hidden;
+  }
+  .slide-close::before {
+    content: '';
+    position: absolute; top: -200px; right: -100px;
+    width: 500px; height: 500px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(200,221,213,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .slide-close::after {
+    content: '';
+    position: absolute; bottom: -150px; left: -50px;
+    width: 400px; height: 400px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(242,196,196,0.1) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .close-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: rgba(255,255,255,0.35); margin-bottom: 24px;
+  }
+  .close-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(32px, 5vw, 52px);
+    color: var(--white); line-height: 1.18;
+    margin-bottom: 40px; letter-spacing: -0.02em;
+  }
+  .close-title em { font-style: italic; color: var(--rose); }
+  .close-points {
+    display: flex; flex-direction: column; gap: 14px;
+    margin-bottom: 48px;
+  }
+  .close-point {
+    display: flex; align-items: flex-start; gap: 14px;
+    font-size: 15px; color: rgba(255,255,255,0.75);
+    line-height: 1.6;
+  }
+  .close-point::before {
+    content: '→';
+    color: var(--mint); font-size: 14px; margin-top: 2px; flex-shrink: 0;
+  }
+  .close-footer {
+    border-top: 1px solid rgba(255,255,255,0.08);
+    padding-top: 28px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .close-footer p { font-size: 12px; color: rgba(255,255,255,0.3); }
+
+  /* ── PROGRESS BAR ── */
+  .progress {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 2px;
+    background: rgba(44,40,40,0.06); z-index: 100;
+  }
+  .progress-bar {
+    height: 100%; background: var(--ink);
+    transition: width 0.4s ease;
+  }
+
+  /* ── KEY INSIGHT TAG ── */
+  .insight {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--peach); border-radius: 6px;
+    padding: 4px 10px; font-size: 11px; color: var(--ink2);
+    font-weight: 500; margin-bottom: 10px;
+  }
+
+  /* ── LINK STYLES ── */
+  a { text-decoration: none; color: inherit; }
+
+  .insight-link {
+    cursor: pointer; transition: opacity 0.2s;
+  }
+  .insight-link:hover { opacity: 0.75; }
+
+  .feature-card-link {
+    display: flex; flex-direction: column;
+    text-decoration: none; color: inherit;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .feature-card-link:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(44,40,40,0.08); }
+
+  .features-grid-link {
+    display: block; cursor: default;
+  }
+  .features-grid-link .features-grid { pointer-events: none; }
+  .features-grid-link .features-grid a { pointer-events: auto; }
+
+  .demo-link {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.08em;
+    color: var(--ink2);
+    background: rgba(255,255,255,0.6);
+    border: 1px solid rgba(44,40,40,0.12);
+    border-radius: 6px;
+    padding: 4px 10px;
+    transition: background 0.2s, color 0.2s;
+  }
+  .demo-link:hover {
+    background: var(--ink);
+    color: var(--white);
+    border-color: var(--ink);
+  }
+
+  .gates-link {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+    cursor: pointer;
+  }
+  .gates-link:hover .gate { border-color: var(--ink2); }
+  .gates-link .gate { transition: border-color 0.2s; }
+
+  .gate-link-hint {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    color: var(--ink3);
+    letter-spacing: 0.1em;
+  }
+
+  @media (max-width: 700px) {
+    nav { padding: 14px 20px; }
+    .slide { padding: 90px 24px 40px; }
+    .pain-cards, .features-grid, .gates { grid-template-columns: 1fr; }
+    .compare-grid, .tools-grid, .case-context { grid-template-columns: 1fr; }
+    .flow-old { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">Bunjang Global · AI Study</div>
+  <div class="nav-dots" id="navDots"></div>
+</nav>
+
+<!-- ── SLIDE 1: COVER ── -->
+<section class="slide slide-cover" data-slide="0">
+  <div class="slide-inner">
+    <div class="cover-tag">AI 스터디 · 2026</div>
+    <h1 class="cover-title">
+      만들기 전에<br><em>먼저 검증하기</em>
+    </h1>
+    <p class="cover-sub">
+      "이걸 만들 수 있냐?"보다<br>
+      "유저가 원하는지 먼저 알 수 있냐?"로 —<br>
+      AI를 활용한 가설 검증 방식 소개
+    </p>
+    <div class="cover-badge">
+      <span></span> Global Bunjang · Killer Feature Test
+    </div>
+  </div>
+</section>
+
+<!-- ── SLIDE 2: PROBLEM ── -->
+<section class="slide slide-problem" data-slide="1">
+  <div class="slide-inner">
+    <div class="section-no">01 / 문제 인식</div>
+    <h2 class="section-title">아이디어에서 출시까지,<br>너무 많이 걸렸다</h2>
+
+    <div class="flow-old">
+      <div class="flow-step"><span class="num">1</span>기획</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><span class="num">2</span>요구사항</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><span class="num">3</span>디자인</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><span class="num">4</span>리소스 확보</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><span class="num">5</span>개발</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><span class="num">6</span>출시</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><span class="num">7</span>유저 반응</div>
+    </div>
+
+    <div class="pain-cards">
+      <div class="pain-card">
+        <p>개발 리소스 투입이<br>먼저 결정되어야 함</p>
+      </div>
+      <div class="pain-card">
+        <p>출시 전까지<br>유저 반응을 알 수 없음</p>
+      </div>
+      <div class="pain-card">
+        <p>몇 달 투자 후<br>실패할 가능성</p>
+      </div>
+    </div>
+
+    <div class="quote-box">
+      <div class="q-label">그래서 질문이 바뀌었다</div>
+      <p>"이걸 만들 수 있냐?" → <strong>"유저가 원하는지 먼저 검증할 수 있냐?"</strong></p>
+    </div>
+  </div>
+</section>
+
+<!-- ── SLIDE 3: CASE ── -->
+<section class="slide slide-case" data-slide="2">
+  <div class="slide-inner">
+    <div class="section-no">02 / 실제 사례</div>
+    <h2 class="section-title">글로벌번장 킬러피처 프로젝트</h2>
+
+    <div class="case-context">
+      <div class="case-context-item">
+        <p>현재 상황</p>
+        <h4>구매 목적 고관여 유저 중심 플랫폼</h4>
+      </div>
+      <div class="case-context-item" style="padding-left:20px; border-left:1px solid rgba(44,40,40,0.08)">
+        <p>핵심 질문</p>
+        <h4>돈을 쓰러 오지 않는 팬도 방문할 이유를 만들 수 있을까?</h4>
+      </div>
+    </div>
+
+    <a href="https://quicket.atlassian.net/wiki/spaces/BUN/pages/5377523824#6.-%ED%8F%89%EA%B0%80%ED%91%9C" target="_blank" class="insight insight-link">🗂 아이디어 18개 → 평가표 → 상위 3개 선정 ↗</a>
+
+    <div class="features-grid">
+      <a href="https://quicket.atlassian.net/wiki/spaces/BUN/pages/5421465664" target="_blank" class="feature-card feature-card-link">
+        <span class="feature-emoji">🗓</span>
+        <div class="feature-name">이벤트-굿즈 연동 캘린더</div>
+        <div class="feature-desc">음방 일정 + 공방 포카 매물<br>실시간 연결</div>
+        <span class="demo-link" onclick="event.stopPropagation(); window.open('https://kf-calendar-alpha.vercel.app/','_blank')">데모 보기 ↗</span>
+      </a>
+      <a href="https://quicket.atlassian.net/wiki/spaces/BUN/pages/5421465664" target="_blank" class="feature-card feature-card-link">
+        <span class="feature-emoji">💬</span>
+        <div class="feature-name">팬픽 하이라이트 스튜디오</div>
+        <div class="feature-desc">채팅형 팬픽 5분 완성,<br>카드로 저장·공유</div>
+        <span class="demo-link" onclick="event.stopPropagation(); window.open('https://kf-fanfic-nu.vercel.app/','_blank')">데모 보기 ↗</span>
+      </a>
+      <a href="https://quicket.atlassian.net/wiki/spaces/BUN/pages/5421465664" target="_blank" class="feature-card feature-card-link">
+        <span class="feature-emoji">🖼</span>
+        <div class="feature-name">모먼트 & 라인</div>
+        <div class="feature-desc">최애 사진·팬아트에<br>어울리는 제목/대사 달고 투표</div>
+        <span class="demo-link" onclick="event.stopPropagation(); window.open('https://kf-moment-one.vercel.app/','_blank')">데모 보기 ↗</span>
+      </a>
+    </div>
+
+    <div class="process-note">
+      <p>YG, Spring과 함께 피처 추리고 — 마케터 Jayden·Riri가 초기 바이럴 서포트 — 다음주부터 순차 테스트 시작</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── SLIDE 4: TOOLS ── -->
+<section class="slide slide-tools" data-slide="3">
+  <div class="slide-inner">
+    <div class="section-no">03 / 실제 활용 툴</div>
+    <h2 class="section-title">PM이 직접 서비스를<br>만들 수 있는 환경</h2>
+
+    <div class="tools-grid">
+      <div class="tool-group">
+        <div class="tool-group-title">서비스 개발</div>
+        <div class="tool-list">
+          <div class="tool-item"><span class="tool-dot dot-build"></span> Claude Code <span class="tool-sub">— 코드 생성</span></div>
+          <div class="tool-item"><span class="tool-dot dot-build"></span> Codex <span class="tool-sub">— 보조 코드 작업</span></div>
+        </div>
+      </div>
+      <div class="tool-group">
+        <div class="tool-group-title">디자인</div>
+        <div class="tool-list">
+          <div class="tool-item"><span class="tool-dot dot-design"></span> Figma 컴포넌트 연결</div>
+          <div class="tool-item"><span class="tool-dot dot-design"></span> Claude Code <span class="tool-sub">— UI 구현</span></div>
+        </div>
+      </div>
+      <div class="tool-group">
+        <div class="tool-group-title">배포 & 운영</div>
+        <div class="tool-list">
+          <div class="tool-item"><span class="tool-dot dot-ops"></span> GitHub <span class="tool-sub">— 버전 관리</span></div>
+          <div class="tool-item"><span class="tool-dot dot-ops"></span> Vercel <span class="tool-sub">— 배포 + 운영</span></div>
+          <div class="tool-item"><span class="tool-dot dot-ops"></span> Supabase <span class="tool-sub">— 데이터 서버</span></div>
+        </div>
+      </div>
+      <div class="tool-group" style="background: var(--sand);">
+        <div class="tool-group-title">결과</div>
+        <div class="tool-list" style="gap:10px">
+          <div class="tool-item" style="font-size:14px; font-weight:500;">🔗 실제 URL 3개 존재</div>
+          <div class="tool-item" style="color:var(--ink3);">개발자 없이 PM이 직접 구현</div>
+          <div class="tool-item" style="color:var(--ink3);">서버·DB까지 붙인 실동작 서비스</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="account-box">
+      <div class="account-icon">🔑</div>
+      <p>
+        <strong>BD PM 공용 계정 오픈</strong> — GitHub · Supabase · Vercel<br>
+        누구든 이 계정으로 프로토타입, 테스트 사이트를 자유롭게 배포할 수 있어요. (이따 핀이 공유해 주실 예정)
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ── SLIDE 5: TEST STRUCTURE ── -->
+<section class="slide slide-test" data-slide="4">
+  <div class="slide-inner">
+    <div class="section-no">04 / 테스트 구조</div>
+    <h2 class="section-title">개발 전에 검증,<br>살아남은 것만 개발</h2>
+
+    <div class="compare-grid">
+      <div class="compare-card before">
+        <div class="compare-label">Before</div>
+        <div class="compare-flow">
+          <div class="compare-flow-item">💡 아이디어</div>
+          <div class="arrow-down">↓</div>
+          <div class="compare-flow-item">🛠 개발</div>
+          <div class="arrow-down">↓</div>
+          <div class="compare-flow-item">📊 검증</div>
+        </div>
+      </div>
+      <div class="compare-card after">
+        <div class="compare-label">After</div>
+        <div class="compare-flow">
+          <div class="compare-flow-item">💡 아이디어</div>
+          <div class="arrow-down">↓</div>
+          <div class="compare-flow-item highlight">🤖 AI로 MVP</div>
+          <div class="arrow-down">↓</div>
+          <div class="compare-flow-item highlight">✅ 검증</div>
+          <div class="arrow-down">↓</div>
+          <div class="compare-flow-item">🛠 개발</div>
+        </div>
+      </div>
+    </div>
+
+    <a href="https://quicket.atlassian.net/wiki/spaces/BUN/pages/5445156953" target="_blank" class="gates gates-link">
+      <div class="gate">
+        <div class="gate-no">GATE 1 · D+5</div>
+        <div class="gate-title">Pass / Fail</div>
+        <div class="gate-desc">유입 유저 대비 피처 사용률 10% 기준</div>
+      </div>
+      <div class="gate">
+        <div class="gate-no">GATE 2</div>
+        <div class="gate-title">종합 비교</div>
+        <div class="gate-desc">유입·인게이지·재방문·바이럴·CVR 5개 질문 가중치 평가</div>
+      </div>
+      <div class="gate">
+        <div class="gate-no">GATE 3</div>
+        <div class="gate-title">피처화 결정</div>
+        <div class="gate-desc">검증된 피처만 개발 리소스 투입 <span class="gate-link-hint">↗ 전체 보기</span></div>
+      </div>
+    </a>
+  </div>
+</section>
+
+<!-- ── SLIDE 6: CLOSING ── -->
+<section class="slide slide-close" data-slide="5">
+  <div class="slide-inner">
+    <div class="close-eyebrow">So, what changed</div>
+    <h2 class="close-title">
+      가설 검증 비용과<br>개발 비용, 둘 다<br><em>낮출 수 있게 됐다</em>
+    </h2>
+    <div class="close-points">
+      <div class="close-point">PM이 직접 서비스 수준의 MVP를 만드는 게 가능해졌다</div>
+      <div class="close-point">개발 리소스를 투입하기 전, 실제 유저 반응으로 의사결정</div>
+      <div class="close-point">개발 전 검증 → 살아남은 것만 개발 → 낭비 없이 집중</div>
+    </div>
+    <div class="close-footer">
+      <p>Global Bunjang · 킬러피처 프로젝트</p>
+      <p>다음주부터 순차 테스트 시작 🤞</p>
+    </div>
+  </div>
+</section>
+
+<div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const navDots = document.getElementById('navDots');
+  const progressBar = document.getElementById('progressBar');
+  const total = slides.length;
+
+  // build nav dots
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'nav-dot' + (i === 0 ? ' active' : '');
+    d.addEventListener('click', () => slides[i].scrollIntoView({ behavior: 'smooth' }));
+    navDots.appendChild(d);
+  });
+
+  const dots = navDots.querySelectorAll('.nav-dot');
+
+  // intersection observer
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.querySelector('.slide-inner').classList.add('visible');
+        const idx = +e.target.dataset.slide;
+        dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+        progressBar.style.width = ((idx + 1) / total * 100) + '%';
+      }
+    });
+  }, { threshold: 0.4 });
+
+  slides.forEach(s => observer.observe(s));
+
+  // keyboard nav
+  document.addEventListener('keydown', e => {
+    const current = [...slides].findIndex(s => {
+      const r = s.getBoundingClientRect();
+      return r.top > -100 && r.top < window.innerHeight / 2;
+    });
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (current < total - 1) slides[current + 1].scrollIntoView({ behavior: 'smooth' });
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      if (current > 0) slides[current - 1].scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+</script>
+</body>
+</html>
